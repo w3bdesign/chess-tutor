@@ -2,7 +2,9 @@
 
 No key is needed. Lichess asks API clients to send one request at a time and to
 back off on HTTP 429, so callers share a lock (see ``app.py``) and a 429 is
-reported to the UI as "wait a minute".
+reported to the UI as "wait a minute". Anonymous requests share a small
+per-IP limit; with ``LICHESS_TOKEN`` set they are sent authenticated, which
+Lichess limits per account instead (no token scope is needed).
 
 ``puzzle.fen`` is the position *after* the opponent's ``lastMove``, with the
 solver to move; ``solution`` alternates solver, opponent, solver, ...
@@ -86,18 +88,25 @@ async def fetch_puzzle(
     client: httpx.AsyncClient,
     angle: Theme = "mix",
     difficulty: Difficulty = "normal",
+    token: str | None = None,
 ) -> PuzzleJSON:
+    headers = {"Accept": "application/json"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
     try:
         response = await client.get(
             PUZZLE_URL,
             params={"angle": angle, "difficulty": difficulty},
-            headers={"Accept": "application/json"},
+            headers=headers,
             timeout=15,
         )
     except httpx.HTTPError as exc:
         raise PuzzleError("Could not reach Lichess.") from exc
     if response.status_code == 429:
-        raise PuzzleError("Lichess is limiting puzzle requests. Wait a minute and try again.", 429)
+        hint = "" if token else " Setting LICHESS_TOKEN in .env raises the limit."
+        raise PuzzleError(
+            f"Lichess is limiting puzzle requests. Wait a minute and try again.{hint}", 429
+        )
     if response.is_error:
         raise PuzzleError(f"Lichess answered with HTTP {response.status_code}.")
     try:

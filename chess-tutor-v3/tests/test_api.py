@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import Iterator
 from typing import cast
 
@@ -222,6 +223,7 @@ async def test_fetch_puzzle_sends_filters_and_parses() -> None:
         seen["angle"] = request.url.params["angle"]
         seen["difficulty"] = request.url.params["difficulty"]
         seen["accept"] = request.headers["accept"]
+        seen["auth"] = request.headers.get("authorization", "")
         return httpx.Response(200, json=LICHESS_RESPONSE)
 
     async with lichess(handler) as http:
@@ -232,7 +234,20 @@ async def test_fetch_puzzle_sends_filters_and_parses() -> None:
         "angle": "fork",
         "difficulty": "harder",
         "accept": "application/json",
+        "auth": "",
     }
+
+
+async def test_fetch_puzzle_sends_the_token() -> None:
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.headers["authorization"])
+        return httpx.Response(200, json=LICHESS_RESPONSE)
+
+    async with lichess(handler) as http:
+        await fetch_puzzle(http, token="lip_secret")
+    assert seen == ["Bearer lip_secret"]
 
 
 async def test_fetch_puzzle_reports_rate_limit() -> None:
@@ -240,6 +255,11 @@ async def test_fetch_puzzle_reports_rate_limit() -> None:
         with pytest.raises(PuzzleError, match="Wait a minute") as info:
             await fetch_puzzle(http)
     assert info.value.status_code == 429
+    assert "LICHESS_TOKEN" in str(info.value)  # anonymous: suggest the token
+    async with lichess(lambda r: httpx.Response(429)) as http:
+        with pytest.raises(PuzzleError) as info:
+            await fetch_puzzle(http, token="lip_secret")
+    assert "LICHESS_TOKEN" not in str(info.value)
 
 
 async def test_fetch_puzzle_reports_http_errors() -> None:
@@ -282,6 +302,20 @@ def test_puzzle_endpoint_relays_the_rate_limit(client: TestClient) -> None:
     res = client.get("/api/puzzle")
     assert res.status_code == 429
     assert "Wait a minute" in res.json()["detail"]
+
+
+def test_puzzle_endpoint_sends_the_session_token() -> None:
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.headers.get("authorization", ""))
+        return httpx.Response(200, json=LICHESS_RESPONSE)
+
+    services = dataclasses.replace(fake_services(), lichess_token="lip_secret")
+    with TestClient(create_app(lambda: services)) as c:
+        use_lichess(c, handler)
+        assert c.get("/api/puzzle").status_code == 200
+    assert seen == ["Bearer lip_secret"]
 
 
 @pytest.mark.parametrize("query", ["angle=notATheme", "difficulty=bogus"])

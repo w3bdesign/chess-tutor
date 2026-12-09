@@ -66,7 +66,7 @@ uv sync --extra dev           # installs the server, its engine core and FastAPI
 cd web && npm install && cd ..
 ```
 
-Every setting is listed with a comment in [`.env.example`](.env.example); Puzzles need no key. Without any keys you play the local engine; the chat explains what it needs.
+Every setting is listed with a comment in [`.env.example`](.env.example); Puzzles need no key; if Lichess rate-limits them, setting `LICHESS_TOKEN` raises the limit (it also switches the opponent to the Lichess Maia bot). Without any keys you play the local engine; the chat explains what it needs.
 
 ## Run
 
@@ -135,7 +135,7 @@ cd web && npm run coverage   # frontend; HTML report in web/coverage/, fails bel
 
 | Suite | Tests | Statements | Branches | Functions | Lines |
 | --- | --- | --- | --- | --- | --- |
-| Server API (`chess_tutor_api`) | 46 | 100% | 100% | – | 100% |
+| Server API (`chess_tutor_api`) | 48 | 100% | 100% | – | 100% |
 | Engine core (`chess_tutor`, from v2) | 335 | 100% | 100% | – | 100% |
 | Web (`web/src`) | 123 | 100% | 100% | 100% | 100% |
 

@@ -40,6 +40,7 @@ def test_services_without_keys_play_the_local_engine() -> None:
     assert services.engine.has_llm is False
     assert services.chat is None
     assert services.lichess_factory is None
+    assert services.lichess_token is None
 
 
 def test_services_with_keys_enable_chat_and_lichess() -> None:
@@ -48,6 +49,7 @@ def test_services_with_keys_enable_chat_and_lichess() -> None:
     )
     assert isinstance(services.chat, PositionChat)
     assert services.lichess_factory is not None
+    assert services.lichess_token == "lip_test"  # also sent with puzzle requests
 
 
 def test_lichess_factory_builds_an_unstarted_game() -> None:

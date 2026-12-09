@@ -234,7 +234,9 @@ def create_app(services_factory: Callable[[], Services] = services_from_settings
     ) -> PuzzleJSON:
         try:
             async with app.state.puzzle_lock:
-                return await fetch_puzzle(app.state.http, angle, difficulty)
+                return await fetch_puzzle(
+                    app.state.http, angle, difficulty, session_of().lichess_token
+                )
         except PuzzleError as exc:
             raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
 
