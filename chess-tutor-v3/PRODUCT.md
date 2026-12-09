@@ -23,7 +23,7 @@ Explanations are computed, not generated. Stockfish (via chess-api.com) judges m
 - Analysis page: play a game, or review an imported PGN move by move, with the coach panel (Review, Position (Silman imbalances), Engine, Chat).
 - Puzzles page: RapidAPI "Chess Puzzles"; a wrong move gets the same computed review.
 - Keyboard shortcuts carried over from v2 (1/2/3 tabs, H hint, D details, G glossary, arrows to browse, I/E import and export PGN, F flip, N new game).
-- Architecture: React + TypeScript front-end over a FastAPI server that wraps the chess-tutor-v2 Python core unchanged.
+- Architecture: React + TypeScript front-end over a FastAPI server. The Python engine core (from v2) is part of v3, so v3 is self-contained.
 
 ## Capabilities and Constraints
 
@@ -34,7 +34,7 @@ Explanations are computed, not generated. Stockfish (via chess-api.com) judges m
 ## Evidence on Hand
 
 - No testimonials, user counts or benchmarks exist. Do not invent any.
-- v1 screenshot in the root README; v2's feature list in `../chess-tutor-v2/README.md`.
+- Screenshots of v3 in `docs/screenshots/` and the v3 README.
 
 ## Product Principles
 

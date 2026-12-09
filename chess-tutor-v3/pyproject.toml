@@ -5,12 +5,15 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "chess-tutor-v3"
 version = "0.1.0"
-description = "Chess Tutor v3: v2's explaining engine core behind a FastAPI server, with a React + TypeScript web UI in v1's design."
+description = "Chess Tutor v3: an explaining chess engine core behind a FastAPI server, with a React + TypeScript web UI."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
 dependencies = [
-    "chess-tutor-v2",
+    "chess>=2.0",
+    "openai>=3.25.0",
+    "websockets>=17.2",
+    "python-dotenv>=1.2.4",
     "fastapi>=0.115",
     "uvicorn[standard]>=0.32",
     "httpx>=0.28",
@@ -28,9 +31,6 @@ dev = [
 [project.scripts]
 chess-tutor-v3 = "chess_tutor_api.app:main"
 
-[tool.uv.sources]
-chess-tutor-v2 = { path = "../chess-tutor-v2", editable = true }
-
 [tool.setuptools.packages.find]
 where = ["server"]
 
@@ -40,18 +40,25 @@ target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
+# ruff format owns line length; the lines it leaves long are strings and data tables.
+ignore = ["E501"]
 
 [tool.pytest.ini_options]
 pythonpath = ["server", "tests"]
 testpaths = ["tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
+# Live network tests are opt-in: uv run pytest -m live
+addopts = "-m 'not live'"
+markers = [
+    "live: tests that hit the real chess-api.com service (requires network).",
+]
 
 [tool.ty.environment]
 root = ["./server", "./tests"]
 
 [tool.coverage.run]
-source = ["chess_tutor_api"]
+source = ["chess_tutor", "chess_tutor_api"]
 branch = true
 
 [tool.coverage.report]
