@@ -189,8 +189,8 @@ def move_facts(board: chess.Board, move: chess.Move) -> _Facts:
             out.points.append("Captures a pawn en passant.")
         else:
             victim = board.piece_type_at(move.to_square)
-            if victim is not None:
-                out.points.append(f"Captures the {_piece_word(victim)} on {sq(move.to_square)}.")
+            assert victim is not None  # a capture that isn't en passant lands on a piece
+            out.points.append(f"Captures the {_piece_word(victim)} on {sq(move.to_square)}.")
     if move.promotion:
         out.points.append(f"Promotes to a {_piece_word(move.promotion)}!")
     if after.is_checkmate():
@@ -527,7 +527,8 @@ def review_move(
             capture_gain = VALUES[victim or chess.PAWN]
         total = delta + capture_gain
         line = _line_text(after_board, sans)
-        reply = chess.Move.from_uci(reply_pv[0]) if reply_pv else None
+        # ``sans`` is non-empty only if the line's first move was readable and legal.
+        reply = chess.Move.from_uci(reply_pv[0]) if sans else None
         if weak:
             opp_mate = after.best.mate if (after and after.best) else None
             if (

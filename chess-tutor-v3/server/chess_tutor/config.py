@@ -72,11 +72,9 @@ def load_settings() -> Settings:
     """Build a :class:`Settings` instance from the current environment."""
     return Settings(
         openai_api_key=os.getenv("OPENAI_API_KEY") or None,
-        openai_base_url=os.getenv(
-            "OPENAI_BASE_URL",
-            "https://generativelanguage.googleapis.com/v1beta/openai/",
-        ),
-        openai_model=os.getenv("OPENAI_MODEL", "gemini-3.1-pro-preview"),
+        # Default: Vercel AI Gateway (OpenAI-compatible). Any compatible provider works.
+        openai_base_url=os.getenv("OPENAI_BASE_URL", "https://ai-gateway.vercel.sh/v1"),
+        openai_model=os.getenv("OPENAI_MODEL", "google/gemini-4-neon"),
         chess_api_ws_url=os.getenv("CHESS_API_WS_URL", "wss://chess-api.com/v1"),
         chess_api_depth=_get_int("CHESS_API_DEPTH", 13),
         multipv=_get_int("MULTIPV", 3),

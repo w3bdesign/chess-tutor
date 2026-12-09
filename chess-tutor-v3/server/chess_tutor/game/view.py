@@ -7,7 +7,7 @@ position currently shown" - which may be an earlier position when browsing.
 from __future__ import annotations
 
 from ..engine.teaching import ComparisonRow, comparison_rows
-from ..explain.review import MoveReview, PositionCoaching
+from ..explain.review import PositionCoaching
 from .controller import CoachState, GameController, _white_perspective_eval
 
 
@@ -27,11 +27,6 @@ def view_rows(controller: GameController, state: CoachState) -> tuple[Comparison
         return state.rows
     analysis = controller.view_analysis()
     return tuple(comparison_rows(analysis)) if analysis is not None else ()
-
-
-def latest_review(controller: GameController) -> MoveReview | None:
-    """Review of the move that led to the position being shown, if ready."""
-    return controller.review_for(controller.view_len - 1)
 
 
 def current_coaching(controller: GameController, state: CoachState) -> PositionCoaching | None:

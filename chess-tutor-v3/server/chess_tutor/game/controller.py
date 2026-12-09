@@ -611,8 +611,6 @@ class GameController:
         threading.Thread(target=self._run_review, args=(before, move, ply), daemon=True).start()
 
     def _run_review(self, before: chess.Board, move: chess.Move, ply: int) -> None:
-        if self._engine is None:
-            return
         after = before.copy(stack=False)
         after.push(move)
         a_before: Analysis | None
@@ -668,7 +666,7 @@ class GameController:
     ) -> None:
         board = chess.Board(fen)
         try:
-            analysis = self._analyse(fen) if self._engine is not None else None
+            analysis = self._analyse(fen)
         except Exception:  # noqa: BLE001 - chat still works from board facts
             analysis = None
         state = self.state
@@ -708,13 +706,9 @@ class GameController:
                 else:
                     owner = False
             if not owner:
+                # Loop again: the owner's result is cached by then, or it failed and
+                # this thread becomes the owner.
                 event.wait(timeout=60)
-                with self._analysis_lock:
-                    if fen in self._analyses:
-                        return self._analyses[fen]
-                    if fen in self._inflight:
-                        continue
-                # The owner failed; try ourselves.
                 continue
             try:
                 analysis = self._engine.analyse(fen)

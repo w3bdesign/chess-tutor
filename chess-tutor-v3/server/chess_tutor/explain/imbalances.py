@@ -87,6 +87,16 @@ def _pawns(board: chess.Board, color: chess.Color) -> list[chess.Square]:
     return list(board.pieces(chess.PAWN, color))
 
 
+def _has_heavy_pieces(board: chess.Board) -> bool:
+    """Whether either side still has a rook or queen (the pieces that use open files)."""
+    return bool(
+        board.pieces_mask(chess.ROOK, chess.WHITE)
+        | board.pieces_mask(chess.ROOK, chess.BLACK)
+        | board.pieces_mask(chess.QUEEN, chess.WHITE)
+        | board.pieces_mask(chess.QUEEN, chess.BLACK)
+    )
+
+
 def _files_of(squares: list[chess.Square]) -> dict[int, list[chess.Square]]:
     out: dict[int, list[chess.Square]] = {}
     for s in squares:
@@ -308,9 +318,7 @@ def _pawn_facts(board: chess.Board) -> list[Fact]:
                 continue
             if any(_rel_rank(s, color) <= rr for s in adj):
                 continue
-            stop = p + 8 * _forward(color)
-            if not 0 <= stop < 64:
-                continue
+            stop = p + 8 * _forward(color)  # on the board: pawns past the 6th rank were skipped
             if any(board.piece_type_at(a) == chess.PAWN for a in board.attackers(not color, stop)):
                 facts.append(
                     Fact(
@@ -415,7 +423,8 @@ def _file_facts(board: chess.Board) -> list[Fact]:
                         weight=3,
                     )
                 )
-            else:
+            elif owners or _has_heavy_pieces(board):
+                # With no rooks or queens left anywhere, an open file means nothing.
                 facts.append(
                     Fact(
                         key=f"open_file:{fname}",
@@ -512,8 +521,7 @@ _HOME_MINORS = {
 
 def _castled(board: chess.Board, color: chess.Color) -> bool:
     king = board.king(color)
-    if king is None:
-        return False
+    assert king is not None  # callers skip boards without this king
     home = 0 if color == chess.WHITE else 7
     return chess.square_rank(king) == home and chess.square_file(king) in (0, 1, 2, 6, 7)
 
@@ -667,12 +675,10 @@ def plan_ideas(
 ) -> list[tuple[str, tuple[chess.Square, ...]]]:
     """Plan suggestions for ``color`` derived only from ``facts`` (Silman's guidelines)."""
     ideas: list[tuple[str, tuple[chess.Square, ...]]] = []
-    seen: set[str] = set()
 
     def add(text: str, squares: tuple[chess.Square, ...] = ()) -> None:
-        if text not in seen:
-            seen.add(text)
-            ideas.append((text, squares))
+        # No de-duplication needed: every idea names its own square, file or side.
+        ideas.append((text, squares))
 
     for f in facts:
         kind = f.key.split(":")[0]
@@ -696,7 +702,7 @@ def plan_ideas(
                 f"The enemy piece on {sq(f.squares[0])} is a monster: consider trading it off.",
                 f.squares,
             )
-        elif kind == "open_file" and f.good_for is None:
+        elif kind == "open_file" and f.good_for is None and board.pieces(chess.ROOK, color):
             add(
                 f"Put a rook on the open {f.key.split(':')[1]}-file before your opponent does.",
                 f.squares,

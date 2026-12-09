@@ -161,9 +161,8 @@ def _extract_json_object(text: str) -> dict[str, Any] | None:
     end = candidate.rfind("}")
     if start != -1 and end != -1 and end > start:
         try:
-            obj = json.loads(candidate[start : end + 1])
-            if isinstance(obj, dict):
-                return obj
+            # Valid JSON that starts with "{" and ends with "}" is always an object.
+            return json.loads(candidate[start : end + 1])
         except (TypeError, ValueError):
             return None
     return None
@@ -282,10 +281,8 @@ def make_openai_client(
     The SDK always sends ``Authorization: Bearer <key>``; for providers that
     expect a different scheme (e.g. ``Key <key>``) the header is overridden.
     """
-    try:
-        from openai import OpenAI
-    except ImportError as exc:  # pragma: no cover - import guard
-        raise LLMError("The 'openai' package is required for the LLM client.") from exc
+    from openai import OpenAI  # a required dependency; imported lazily to keep startup fast
+
     if auth_scheme.lower() == "bearer":
         return OpenAI(api_key=api_key, base_url=base_url, timeout=timeout)
     return OpenAI(

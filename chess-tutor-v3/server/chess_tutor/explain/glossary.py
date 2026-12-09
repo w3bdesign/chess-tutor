@@ -96,15 +96,3 @@ GLOSSARY: dict[str, str] = {
     "mistake": "A move that clearly worsens your position (lost 20-30% win chance).",
     "blunder": "A move that throws away a lot - often material or the game (lost 30%+ win chance).",
 }
-
-
-def definitions(terms: list[str] | tuple[str, ...]) -> list[tuple[str, str]]:
-    """``(term, definition)`` pairs for ``terms`` (deduplicated, known terms only)."""
-    seen: set[str] = set()
-    out: list[tuple[str, str]] = []
-    for term in terms:
-        if term in seen or term not in GLOSSARY:
-            continue
-        seen.add(term)
-        out.append((term, GLOSSARY[term]))
-    return out

@@ -2,7 +2,7 @@
 
 v2's explaining engine core with v1's design. v3 is a **React + TypeScript** web UI over a small **FastAPI** server. It is self-contained: the engine core (originally v2's `chess_tutor` package) lives in `server/chess_tutor/`, so v3 needs nothing from the v1 or v2 folders.
 
-Every move, yours and your opponent's, is reviewed in plain English: a quality label, what the move does, the Silman imbalances it changes, and for weak moves the punishing line and what was better. Arrows and highlighted squares on the board show what the text describes. Explanations are **computed, not generated** (Stockfish via chess-api.com, python-chess facts, fixed templates). An LLM is used only in the optional coach chat, which must cite those facts.
+Every move, yours and your opponent's, is reviewed in plain English: a quality label, what the move does, the Silman imbalances it changes, and for weak moves the punishing line and what was better. Arrows and highlighted squares on the board show what the text describes. Explanations are **computed, not generated** (Stockfish via chess-api.com, python-chess facts, fixed templates). An LLM (default `google/gemini-4-neon` via the Vercel AI Gateway) is optional: it answers the coach chat, which must cite those facts, and proposes the local opponent's moves, with Stockfish vetoing any blunder.
 
 ## Screenshots
 
@@ -134,13 +134,13 @@ cd web && npm run coverage   # frontend; HTML report in web/coverage/, fails bel
 
 | Suite | Tests | Statements | Branches | Functions | Lines |
 | --- | --- | --- | --- | --- | --- |
-| Server (`chess_tutor_api`) | 36 | 100% | 100% | – | 100% |
+| Server API (`chess_tutor_api`) | 36 | 100% | 100% | – | 100% |
+| Engine core (`chess_tutor`, from v2) | 335 | 100% | 100% | – | 100% |
 | Web (`web/src`) | 116 | 100% | 100% | 100% | 100% |
-| Engine core (`chess_tutor`, from v2) | 152 | 79% | 82% | – | 79% |
 
-The engine core's numbers come from the whole suite (its own tests plus the API tests); its 100% floor doesn't apply yet. To see them: `uv run pytest --cov=chess_tutor`. Live checks against the real services are opt-in: `uv run pytest -m live`, and `uv run python scripts/review_live.py` or `scripts/chat_live.py` (needs network; the chat needs `OPENAI_API_KEY`).
+Every floor is 100%, so a change that adds untested code fails the coverage command. The only exclusion is the server's `main()` (`# pragma: no cover`), which just starts uvicorn; the frontend has no ignore comments. Code that tests showed to be unreachable was deleted rather than tested. Live checks against the real services are opt-in: `uv run pytest -m live`, and `uv run python scripts/review_live.py` or `scripts/chat_live.py` (needs network; the chat needs `OPENAI_API_KEY`).
 
-The server and web floors are 100%, so a change that adds untested code fails the coverage command. The only exclusion is the server's `main()` (`# pragma: no cover`), which just starts uvicorn; the frontend has no ignore comments. Code that tests showed to be unreachable was deleted rather than tested.
+Engine-core tests use small real positions with hand-written engine lines: every Silman imbalance and the plan it suggests, every branch of the move review (forks, pins, hanging pieces, missed mates, garbled engine lines), PGN and the grounded chat, the chess-api.com socket (faked), the Lichess client against a local HTTP server, and the Lichess session and game controller with scripted streams and staged races.
 
 Server tests run the real engine core with a fake offline analysis provider. They cover the REST API and its validation, WebSocket pushes, the background loop (dead sockets, a failing tick), PGN round trips, chat with a fake LLM, mate and draw wording, settings wiring, the puzzle proxy (mocked HTTP) and production static serving.
 

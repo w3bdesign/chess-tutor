@@ -112,7 +112,7 @@ def _build_analysis(fen: str, messages: list[dict[str, Any]], *, multipv: int) -
     for msg in messages:
         if msg.get("type") not in _MOVE_TYPES:
             continue
-        move = msg.get("move")
+        move = msg.get("move") or msg.get("lan")  # the same fields the parser reads
         if not move:
             continue
         depth = _as_int(msg.get("depth")) or 0
@@ -124,8 +124,8 @@ def _build_analysis(fen: str, messages: list[dict[str, Any]], *, multipv: int) -
     candidates: list[CandidateLine] = []
     for _depth, msg in deepest.values():
         line = _candidate_from_message(msg, white_to_move=white_to_move)
-        if line is not None:
-            candidates.append(line)
+        assert line is not None  # every kept message has a move
+        candidates.append(line)
 
     candidates.sort(key=CandidateLine.sort_key, reverse=True)
     candidates = candidates[:multipv]
@@ -172,7 +172,9 @@ class ChessApiProvider(AnalysisProvider):
         except OSError as exc:  # connection failures, DNS, etc.
             raise AnalysisError(f"Could not reach chess-api.com at {self._ws_url}: {exc}") from exc
 
-        analysis = _build_analysis(fen, messages, multipv=multipv)
+        analysis = _build_analysis(
+            fen, messages, multipv=variants
+        )  # the clamped count we asked for
         if not analysis.candidates:
             raise AnalysisError(f"chess-api.com returned no candidate moves for FEN: {fen}")
         return analysis

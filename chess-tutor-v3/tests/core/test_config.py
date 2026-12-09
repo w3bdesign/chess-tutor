@@ -32,8 +32,8 @@ def _clear_env(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     settings = load_settings()
     assert settings.openai_api_key is None
-    assert settings.openai_base_url.startswith("https://")
-    assert settings.openai_model == "gemini-3.1-pro-preview"
+    assert settings.openai_base_url == "https://ai-gateway.vercel.sh/v1"
+    assert settings.openai_model == "google/gemini-4-neon"
     assert settings.chess_api_ws_url == "wss://chess-api.com/v1"
     assert settings.chess_api_depth == 13
     assert settings.multipv == 3

@@ -58,7 +58,7 @@ markers = [
 root = ["./server", "./tests"]
 
 [tool.coverage.run]
-source = ["chess_tutor_api"]
+source = ["chess_tutor", "chess_tutor_api"]
 branch = true
 
 [tool.coverage.report]

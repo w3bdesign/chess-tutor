@@ -204,10 +204,7 @@ class HybridEngine:
         settings; otherwise the engine runs engine-only.
         """
         if llm is None and settings.has_llm:
-            try:
-                llm = LLMClient.from_settings(settings)
-            except LLMError:
-                llm = None
+            llm = LLMClient.from_settings(settings)  # has_llm means a key is set: cannot fail
         return cls(
             provider,
             llm=llm,
