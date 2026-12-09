@@ -1,0 +1,61 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "chess-tutor-v3"
+version = "0.1.0"
+description = "Chess Tutor v3: v2's explaining engine core behind a FastAPI server, with a React + TypeScript web UI in v1's design."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+    "chess-tutor-v2",
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "httpx>=0.28",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=9.1.1",
+    "pytest-asyncio>=1.0",
+    "pytest-cov>=6.0",
+    "ruff>=0.16.10",
+    "ty>=0.0.1a1",
+]
+
+[project.scripts]
+chess-tutor-v3 = "chess_tutor_api.app:main"
+
+[tool.uv.sources]
+chess-tutor-v2 = { path = "../chess-tutor-v2", editable = true }
+
+[tool.setuptools.packages.find]
+where = ["server"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.pytest.ini_options]
+pythonpath = ["server", "tests"]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ty.environment]
+root = ["./server", "./tests"]
+
+[tool.coverage.run]
+source = ["chess_tutor_api"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+fail_under = 100
+exclude_also = ['if __name__ == "__main__":']

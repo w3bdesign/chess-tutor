@@ -1,0 +1,85 @@
+@import "tailwindcss";
+
+/*
+ * v1's look, made explicit: slate-100 page, white cards (shadow + border +
+ * rounded), slate-200 navbar, blue primary buttons, classic brown board.
+ * v2's move-quality and arrow colours are tuned for a light page.
+ */
+@theme {
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  --color-ink: #213547;
+  --color-page: var(--color-slate-100);
+
+  --color-board-light: #f0d9b5;
+  --color-board-dark: #b58863;
+
+  /* Move quality (v2 labels) */
+  --color-good: #15803d;
+  --color-warn: #b45309;
+  --color-mistake: #c2410c;
+  --color-bad: #b91c1c;
+
+  /* Board explanation visuals (v2 arrow kinds) */
+  --color-arrow-played: #2563eb;
+  --color-arrow-best: #16a34a;
+  --color-arrow-reply: #dc2626;
+  --color-arrow-attack: #ea580c;
+  --color-mark: #2563eb;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  body {
+    @apply bg-page text-ink font-sans antialiased;
+    min-width: 320px;
+    text-rendering: optimizeLegibility;
+  }
+  ::selection {
+    @apply bg-blue-100 text-ink;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-slate-300) transparent;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-blue-500;
+  }
+}
+
+@layer components {
+  /* v1's card: `shadow border bg-white rounded` */
+  .card {
+    @apply rounded border border-slate-200 bg-white shadow;
+  }
+  /* v1's primary button (`bg-blue-500 hover:bg-blue-700`), one step darker:
+     Tailwind v4's blue-500 is lighter than v3's and fails AA with white text. */
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded px-4 py-2 font-semibold
+      transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply bg-blue-600 text-white hover:bg-blue-700;
+  }
+  .btn-secondary {
+    @apply border border-slate-300 bg-white text-ink hover:bg-slate-100;
+  }
+  .btn-icon {
+    @apply border border-slate-300 bg-white px-3 text-ink hover:bg-slate-100;
+  }
+  .kbd {
+    @apply rounded border border-slate-300 bg-slate-50 px-1 font-mono text-xs text-slate-600;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
