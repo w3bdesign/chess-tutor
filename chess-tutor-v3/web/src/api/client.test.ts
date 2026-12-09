@@ -12,7 +12,8 @@ describe("api client", () => {
   it("calls each endpoint with the right method, path and body", async () => {
     const calls = mockFetch({
       "POST /api/review": { san: "e4" },
-      "GET /api/puzzle": { id: "p1" },
+      "GET /api/puzzle?angle=mix&difficulty=normal": { id: "p1" },
+      "GET /api/puzzle?angle=fork&difficulty=hardest": { id: "p2" },
       "GET /api/glossary": { outpost: "…" },
       "POST /api/view": {},
       "POST /api/new": {},
@@ -22,6 +23,7 @@ describe("api client", () => {
     });
     expect(await api.review("fen", "e2e4")).toEqual({ san: "e4" });
     expect(await api.puzzle()).toEqual({ id: "p1" });
+    expect(await api.puzzle("fork", "hardest")).toEqual({ id: "p2" });
     expect(await api.glossary()).toEqual({ outpost: "…" });
     await api.view({ delta: -1 });
     await api.newGame();
@@ -30,7 +32,8 @@ describe("api client", () => {
     expect(await api.exportPgn()).toBe("1. e4 *");
     expect(calls.map((c) => `${c.method} ${c.url} ${JSON.stringify(c.body) ?? ""}`)).toEqual([
       'POST /api/review {"fen":"fen","uci":"e2e4"}',
-      "GET /api/puzzle ",
+      "GET /api/puzzle?angle=mix&difficulty=normal ",
+      "GET /api/puzzle?angle=fork&difficulty=hardest ",
       "GET /api/glossary ",
       'POST /api/view {"delta":-1}',
       'POST /api/new {"color":"white"}',

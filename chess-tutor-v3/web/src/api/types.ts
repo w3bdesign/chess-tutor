@@ -134,6 +134,30 @@ export interface Puzzle {
   solution: string[];
   rating: number | null;
   themes: string[];
+  /** The opponent's move that led to ``fen`` (UCI), if Lichess sent one. */
+  lastMove: string | null;
+  url: string;
 }
+
+/** Lichess puzzle filters, mirroring ``Theme`` / ``Difficulty`` in ``puzzles.py``. */
+export type PuzzleTheme =
+  | "mix"
+  | "opening"
+  | "middlegame"
+  | "endgame"
+  | "mateIn1"
+  | "mateIn2"
+  | "mateIn3"
+  | "fork"
+  | "pin"
+  | "skewer"
+  | "discoveredAttack"
+  | "hangingPiece"
+  | "sacrifice"
+  | "backRankMate"
+  | "promotion"
+  | "defensiveMove"
+  | "rookEndgame";
+export type PuzzleDifficulty = "easiest" | "easier" | "normal" | "harder" | "hardest";
 
 export type Promotion = "q" | "r" | "b" | "n";

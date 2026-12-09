@@ -31,7 +31,7 @@ The screenshots show Légal's mate (Paris, 1750), imported as PGN and reviewed b
 | Engine, reviews, Silman imbalances, PGN, chat, Lichess Maia | **v2** (`chess_tutor.*`) | Copied into `server/chess_tutor/` with v2's tests (`tests/core/`); the pygame GUI was left out. |
 | Game flow | **v2** `GameController` (now `chess_tutor.game`) | No pygame. Driven by the server's 10 Hz tick instead of the Pygame render loop. |
 | Look and feel | **v1** | Slate page, white cards, slate navbar, classic brown board, move table with piece glyphs, captured pieces. |
-| Puzzles | **v1** | RapidAPI proxy moved to the server, so the key stays out of the browser. A wrong move gets a v2 review. |
+| Puzzles | **v1** flow, new source | Lichess puzzle database (no key) with a theme and difficulty picker that the browser remembers. The opponent's last move is highlighted, and a wrong move gets a v2 review. |
 | New in v3 | | Promotion picker (v2 always queened), clickable move list, mobile layout, accessible tabs and controls. |
 
 ```
@@ -46,7 +46,7 @@ chess-tutor-v3/
 │   ├── app.py        # FastAPI: REST actions, WebSocket /api/ws, serves web/dist
 │   ├── session.py    # owns the GameController and ticks it (tutor moves, coaching, Lichess)
 │   ├── schemas.py    # core objects → JSON view-model (TypedDicts, mirrored in web/src/api/types.ts)
-│   └── puzzles.py    # RapidAPI "Chess Puzzles" proxy
+│   └── puzzles.py    # Lichess puzzle API client (/api/puzzle/next)
 ├── tests/            # pytest: API tests with a fake offline analysis provider
 │   └── core/         # the engine core's own tests (from v2)
 ├── scripts/          # live checks against the real engine and LLM (need network and keys)
@@ -61,12 +61,12 @@ Requirements: Python 3.11+ (3.14 works because v3 doesn't need pygame), [uv](htt
 
 ```bash
 cd chess-tutor-v3
-cp .env.example .env          # optional keys: Lichess, LLM chat, puzzles
+cp .env.example .env          # optional keys: Lichess bots, LLM chat
 uv sync --extra dev           # installs the server, its engine core and FastAPI
 cd web && npm install && cd ..
 ```
 
-Every setting is listed with a comment in [`.env.example`](.env.example); `RAPID_API_KEY` is only for puzzles. Without any keys you play the local engine; the chat and puzzles explain what they need.
+Every setting is listed with a comment in [`.env.example`](.env.example); Puzzles need no key; if Lichess rate-limits them, setting `LICHESS_TOKEN` raises the limit (it also switches the opponent to the Lichess Maia bot). Without any keys you play the local engine; the chat explains what it needs.
 
 ## Run
 
@@ -112,7 +112,8 @@ Click or drag to move. Right-click a highlighted target square for "what if I pl
 | `POST /api/pgn/import` (text/plain) / `GET /api/pgn/export` | `load_pgn` → analysis mode / `export_pgn_text` |
 | `POST /api/chat {question}` | `ask_chat` |
 | `POST /api/review {fen,uci}` | Stateless `review_move` (Puzzles page) |
-| `GET /api/puzzle`, `GET /api/glossary` | RapidAPI proxy / core glossary |
+| `GET /api/puzzle?angle=&difficulty=` | Next Lichess puzzle; `angle` is a theme key (`mix`, `fork`, `mateIn2`, ...), `difficulty` is `easiest` … `hardest`. 422 on unknown values, 429 when Lichess rate-limits |
+| `GET /api/glossary` | Core glossary |
 
 ## Checks
 
@@ -134,17 +135,17 @@ cd web && npm run coverage   # frontend; HTML report in web/coverage/, fails bel
 
 | Suite | Tests | Statements | Branches | Functions | Lines |
 | --- | --- | --- | --- | --- | --- |
-| Server API (`chess_tutor_api`) | 36 | 100% | 100% | – | 100% |
+| Server API (`chess_tutor_api`) | 48 | 100% | 100% | – | 100% |
 | Engine core (`chess_tutor`, from v2) | 335 | 100% | 100% | – | 100% |
-| Web (`web/src`) | 116 | 100% | 100% | 100% | 100% |
+| Web (`web/src`) | 123 | 100% | 100% | 100% | 100% |
 
 Every floor is 100%, so a change that adds untested code fails the coverage command. The only exclusion is the server's `main()` (`# pragma: no cover`), which just starts uvicorn; the frontend has no ignore comments. Code that tests showed to be unreachable was deleted rather than tested. Live checks against the real services are opt-in: `uv run pytest -m live`, and `uv run python scripts/review_live.py` or `scripts/chat_live.py` (needs network; the chat needs `OPENAI_API_KEY`).
 
 Engine-core tests use small real positions with hand-written engine lines: every Silman imbalance and the plan it suggests, every branch of the move review (forks, pins, hanging pieces, missed mates, garbled engine lines), PGN and the grounded chat, the chess-api.com socket (faked), the Lichess client against a local HTTP server, and the Lichess session and game controller with scripted streams and staged races.
 
-Server tests run the real engine core with a fake offline analysis provider. They cover the REST API and its validation, WebSocket pushes, the background loop (dead sockets, a failing tick), PGN round trips, chat with a fake LLM, mate and draw wording, settings wiring, the puzzle proxy (mocked HTTP) and production static serving.
+Server tests run the real engine core with a fake offline analysis provider. They cover the REST API and its validation, WebSocket pushes, the background loop (dead sockets, a failing tick), PGN round trips, chat with a fake LLM, mate and draw wording, settings wiring, the Lichess puzzle client and its filters, errors and rate limit (mocked HTTP) and production static serving.
 
-Web tests use Vitest + Testing Library in jsdom: pure helpers, the API client, every panel tab, the board (click-to-move, promotion picker, right-click "what if"), keyboard shortcuts, PGN import (pasted and file) and export, saved preferences, the WebSocket feed with reconnect backoff, and the puzzle flow from both sides. jsdom can't drag pieces, so `Board.drag.test.tsx` stubs react-chessboard and calls its drag handlers directly; the agent-browser check below covers moves in a real browser.
+Web tests use Vitest + Testing Library in jsdom: pure helpers, the API client, every panel tab, the board (click-to-move, promotion picker, right-click "what if"), keyboard shortcuts, PGN import (pasted and file) and export, saved preferences, the WebSocket feed with reconnect backoff, and the puzzle flow from both sides, plus the theme and difficulty picker. jsdom can't drag pieces, so `Board.drag.test.tsx` stubs react-chessboard and calls its drag handlers directly; the agent-browser check below covers moves in a real browser.
 
 **Design checks** use [Impeccable](https://impeccable.style/), installed at the repo root (`.claude/skills/impeccable`). Its hooks run in Claude Code sessions opened in the repo. To scan the running app by hand:
 

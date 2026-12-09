@@ -1,4 +1,4 @@
-import type { GameState, Promotion, Puzzle, Review } from "./types";
+import type { GameState, Promotion, Puzzle, PuzzleDifficulty, PuzzleTheme, Review } from "./types";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -48,7 +48,8 @@ export const api = {
   chat: (question: string) => post<GameState>("/api/chat", { question }),
   glossary: () => request<Record<string, string>>("/api/glossary"),
   review: (fen: string, uci: string) => post<Review>("/api/review", { fen, uci }),
-  puzzle: () => request<Puzzle>("/api/puzzle"),
+  puzzle: (angle: PuzzleTheme = "mix", difficulty: PuzzleDifficulty = "normal") =>
+    request<Puzzle>(`/api/puzzle?${new URLSearchParams({ angle, difficulty }).toString()}`),
 };
 
 export function stateSocketUrl(): string {

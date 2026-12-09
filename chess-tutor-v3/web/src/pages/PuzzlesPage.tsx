@@ -2,34 +2,94 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { api } from "../api/client";
-import type { ArrowJSON, ColorName, Promotion, Puzzle, Review } from "../api/types";
+import type {
+  ArrowJSON,
+  ColorName,
+  Promotion,
+  Puzzle,
+  PuzzleDifficulty,
+  PuzzleTheme,
+  Review,
+} from "../api/types";
 import Board from "../components/Board";
 import MoveHistory from "../components/MoveHistory";
 import ReviewCard from "../components/panel/ReviewCard";
+import {
+  loadFilters,
+  PUZZLE_DIFFICULTIES,
+  PUZZLE_THEMES,
+  type PuzzleFilters,
+  saveFilters,
+  themeLabel,
+} from "../lib/puzzleFilters";
 import { matchSolution, replay } from "../lib/replay";
 
 type Result = "correct" | "wrong" | "solved" | null;
 
-/** v1's puzzle flow, with a v2 review explaining a wrong move. */
+/** v1's puzzle flow on Lichess puzzles, with a v2 review explaining a wrong move. */
 export default function PuzzlesPage() {
+  const [filters, setFilters] = useState<PuzzleFilters>(loadFilters);
   const query = useQuery({
-    queryKey: ["puzzle"],
-    queryFn: api.puzzle,
+    queryKey: ["puzzle", filters.angle, filters.difficulty],
+    queryFn: () => api.puzzle(filters.angle, filters.difficulty),
     refetchOnWindowFocus: false,
     retry: false,
+    gcTime: 0, // going back to an earlier filter fetches a fresh puzzle, not the solved one
   });
   const puzzle = query.data;
 
+  const choose = (change: Partial<PuzzleFilters>) => {
+    const next = { ...filters, ...change };
+    setFilters(next);
+    saveFilters(next);
+  };
+
   return (
     <>
-      <header className="card mb-4 flex flex-wrap items-baseline justify-between gap-x-4 px-4 py-3">
-        <h1 className="text-2xl font-bold">Chess Puzzle</h1>
-        {puzzle && (
-          <p className="text-sm text-slate-600">
-            Rating {puzzle.rating ?? "?"}
-            {puzzle.themes.length > 0 && ` · ${puzzle.themes.slice(0, 3).join(", ")}`}
-          </p>
-        )}
+      <header className="card mb-4 px-4 py-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h1 className="text-2xl font-bold">Chess Puzzle</h1>
+          {puzzle && (
+            <p className="text-sm text-slate-600">
+              Rating {puzzle.rating ?? "?"}
+              {puzzle.themes.length > 0 && ` · ${puzzle.themes.slice(0, 3).map(themeLabel).join(", ")}`}
+              {" · "}
+              <a className="text-blue-700 underline hover:text-blue-900" href={puzzle.url} target="_blank" rel="noreferrer">
+                Lichess #{puzzle.id}
+              </a>
+            </p>
+          )}
+        </div>
+        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm">
+          <label className="flex items-center gap-2">
+            <span className="font-semibold text-slate-600">Theme</span>
+            <select
+              className="select"
+              value={filters.angle}
+              onChange={(e) => choose({ angle: e.target.value as PuzzleTheme })}
+            >
+              {PUZZLE_THEMES.map((t) => (
+                <option key={t.value} value={t.value}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex items-center gap-2">
+            <span className="font-semibold text-slate-600">Difficulty</span>
+            <select
+              className="select"
+              value={filters.difficulty}
+              onChange={(e) => choose({ difficulty: e.target.value as PuzzleDifficulty })}
+            >
+              {PUZZLE_DIFFICULTIES.map((d) => (
+                <option key={d.value} value={d.value}>
+                  {d.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
       </header>
 
       {query.isError ? (
@@ -144,7 +204,7 @@ export function PuzzleSession({ puzzle, loading, onNext }: SessionProps) {
               orientation={orientation}
               interactive={yourTurn && result !== "solved" && result !== "wrong"}
               arrows={arrows}
-              lastMove={played.at(-1) ?? null}
+              lastMove={played.at(-1) ?? puzzle.lastMove}
               onMove={onMove}
               label="Puzzle board"
             />

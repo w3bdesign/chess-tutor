@@ -42,6 +42,8 @@ class Services:
     engine: HybridEngine
     chat: PositionChat | None = None
     lichess_factory: LichessFactory | None = None
+    # Sent with puzzle requests: Lichess gives authenticated clients a larger limit.
+    lichess_token: str | None = None
 
 
 def lichess_factory(settings: Settings) -> LichessFactory | None:
@@ -70,6 +72,7 @@ def services_from_settings(settings: Settings | None = None) -> Services:
         engine=HybridEngine.from_settings(settings, provider),
         chat=PositionChat.from_settings(settings),
         lichess_factory=lichess_factory(settings),
+        lichess_token=settings.lichess_token,
     )
 
 
@@ -78,6 +81,7 @@ class Session:
 
     def __init__(self, services: Services, *, tutor_delay_s: float = TUTOR_MOVE_DELAY_S) -> None:
         self._services = services
+        self.lichess_token = services.lichess_token
         self._tutor_delay_s = tutor_delay_s
         self._tutor_due: float | None = None
         self._version = 0
