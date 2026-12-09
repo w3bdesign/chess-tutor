@@ -1,103 +1,49 @@
 # Chess Tutor
 
-![image](https://github.com/user-attachments/assets/492951bb-6509-4ff9-963c-db4a5b75c437)
+A chess tutor that explains every move, yours and your opponent's, in plain English. Each move gets a quality label, what it does, the Silman imbalances it changes and, for weak moves, the punishing line and what was better. Arrows and highlighted squares on the board show what the text describes.
 
-Chess Tutor is an interactive web application that helps users improve their chess skills by providing real-time move analysis, suggestions using the Stockfish chess engine, and challenging chess puzzles.
+Explanations are **computed, not generated**: Stockfish (via chess-api.com), python-chess board facts and fixed templates. An optional LLM answers questions in a coach chat that must cite those facts, and can propose the local opponent's moves, with Stockfish vetoing blunders.
+
+![Review of 5...Bxd1? in Légal's mate: the punishing line in red, the better move in green](chess-tutor-v3/docs/screenshots/review.png)
 
 ## Features
 
-- Interactive chessboard with drag-and-drop functionality
-- Real-time move evaluation using Stockfish API
-- Best move suggestions with visual arrows
-- Detailed move history with Unicode chess piece symbols
-- Chess puzzles for skill improvement
-- Responsive design for various screen sizes
-- Zustand for centralized state management
-- Fallback to Chess API if Stockfish evaluation takes longer than 5 seconds
+- Play the built-in tutor, or a Lichess Maia bot (a human-like opponent) with a Lichess token.
+- Move-by-move review with labels (Best to Blunder), forks, pins, hanging pieces, missed mates.
+- Position tab: Silman imbalances (space, pawn structure, bishops vs knights, open files, king safety) and plan ideas for both sides.
+- Engine tab: candidate lines with their loss against the best move, and an annotated, clickable move list.
+- Import a PGN to review a whole game; export it with the reviews as comments.
+- "What if?": right-click a legal square to have a move you didn't play reviewed.
+- Puzzles (RapidAPI "Chess Puzzles"), with a review of any wrong move.
+- Keyboard shortcuts, promotion picker, and a layout that works on phones.
 
-## Technologies Used
+## Quick start
 
-- React
-- [Chessboard2](https://github.com/oakmac/chessboard2) for the chessboard UI
-- [chess.js](https://github.com/jhlywa/chess.js) for chess move validation and game state
-- [Stockfish Online API](https://stockfish.online/) for move evaluation
-- [Chess API](https://chess-api.com/) as a fallback provider
-- [Chess Puzzles API](https://rapidapi.com/KeeghanM/api/chess-puzzles/) for puzzle generation
-- [TanStack Query](https://tanstack.com/query/latest) for efficient data fetching and caching
-- [Zustand](https://docs.pmnd.rs/zustand/getting-started/introduction) for centralized state management
-- Tailwind CSS for styling
+Requirements: Python 3.11+, [uv](https://docs.astral.sh/uv/) and Node.js 20+.
 
-## Getting Started
+```bash
+git clone https://github.com/w3bdesign/chess-tutor.git
+cd chess-tutor/chess-tutor-v3
+cp .env.example .env          # all keys optional: LLM chat, Lichess, puzzles
+uv sync
+cd web && npm install && npm run build && cd ..
+uv run chess-tutor-v3         # http://127.0.0.1:8000
+```
 
-### Prerequisites
+Without any keys you play the local engine and get full reviews; the chat and puzzles say what they need. See [`chess-tutor-v3/README.md`](chess-tutor-v3/README.md) for settings, development mode, the API, tests and design notes.
 
-- Node.js (version 18 or higher)
-- npm or yarn
+## Versions in this repo
 
-### Installation
+| Folder | What it is |
+| --- | --- |
+| [`chess-tutor-v3/`](chess-tutor-v3) | **Current.** React + TypeScript UI, FastAPI server and the explaining engine core. Self-contained. |
+| [`chess-tutor-v2/`](chess-tutor-v2) | Earlier Python desktop app (Pygame). v3 grew out of its engine core. |
+| [`chess-tutor/`](chess-tutor) | The first version: a React app with a single engine evaluation and puzzles. v3 keeps its look. |
 
-1. Clone the repository:
+## Built with
 
-   ```
-   git clone https://github.com/your-username/chess-tutor.git
-   ```
-
-2. Navigate to the project directory:
-
-   ```
-   cd chess-tutor
-   ```
-
-3. Install dependencies:
-
-   ```
-   npm install
-   ```
-
-   or
-
-   ```
-   yarn install
-   ```
-
-4. Create a `.env` file in the root directory and add your RapidAPI key:
-
-   ```
-   VITE_RAPID_API_KEY=your_rapidapi_key_here
-   ```
-
-5. Start the development server:
-
-   ```
-   npm run dev
-   ```
-
-   or
-
-   ```
-   yarn dev
-   ```
-
-6. Open your browser and visit `http://localhost:5173` (or the port specified in your console).
-
-## Usage
-
-### Chess Analysis
-
-1. The chessboard is set up in the starting position.
-2. Drag and drop pieces to make moves.
-3. The application will display the current evaluation and the best move suggestion.
-4. The move history is updated after each move, showing Unicode chess piece symbols.
-5. Invalid moves will display warning messages to guide the user.
-
-### Chess Puzzles
-
-1. Navigate to the Puzzles section of the application.
-2. A chess puzzle will be presented with a specific position and goal.
-3. Try to find the best move(s) to solve the puzzle.
-4. Use the hint feature if you're stuck.
-5. After solving or failing a puzzle, a new one will be loaded automatically.
+React 19, TypeScript, Vite, Tailwind CSS v4, Zustand, TanStack Query, react-chessboard and chess.js on the front end; FastAPI, python-chess and the OpenAI SDK (for any OpenAI-compatible provider) on the server; [chess-api.com](https://chess-api.com/) for Stockfish analysis; Vitest, pytest, ruff and ty for checks.
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE.md](LICENSE.md) file for details.
+MIT. See [LICENSE](LICENSE).
