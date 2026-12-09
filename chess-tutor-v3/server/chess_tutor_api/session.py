@@ -24,7 +24,7 @@ from chess_tutor.engine.hybrid import HybridEngine
 from chess_tutor.explain.chat import PositionChat
 from chess_tutor.explain.pgn import load_pgn
 from chess_tutor.explain.review import MoveReview, review_move
-from chess_tutor.gui.controller import GameController
+from chess_tutor.game.controller import GameController
 from chess_tutor.lichess import LichessClient, LichessGame
 
 from .schemas import StateJSON, build_state

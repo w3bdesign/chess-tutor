@@ -1,6 +1,6 @@
 # Chess Tutor v3
 
-v2's explaining engine core with v1's design. v3 is a **React + TypeScript** web UI over a small **FastAPI** server that wraps the [`chess-tutor-v2`](../chess-tutor-v2) Python package unchanged.
+v2's explaining engine core with v1's design. v3 is a **React + TypeScript** web UI over a small **FastAPI** server. It is self-contained: the engine core (originally v2's `chess_tutor` package) lives in `server/chess_tutor/`, so v3 needs nothing from the v1 or v2 folders.
 
 Every move, yours and your opponent's, is reviewed in plain English: a quality label, what the move does, the Silman imbalances it changes, and for weak moves the punishing line and what was better. Arrows and highlighted squares on the board show what the text describes. Explanations are **computed, not generated** (Stockfish via chess-api.com, python-chess facts, fixed templates). An LLM is used only in the optional coach chat, which must cite those facts.
 
@@ -28,20 +28,28 @@ The screenshots show Légal's mate (Paris, 1750), imported as PGN and reviewed b
 
 | Part | From | Notes |
 | --- | --- | --- |
-| Engine, reviews, Silman imbalances, PGN, chat, Lichess Maia | **v2** (`chess_tutor.*`) | Imported as-is (editable path dependency). |
-| Game flow | **v2** `GameController` | No pygame. Driven by the server's 10 Hz tick instead of the Pygame render loop. |
+| Engine, reviews, Silman imbalances, PGN, chat, Lichess Maia | **v2** (`chess_tutor.*`) | Copied into `server/chess_tutor/` with v2's tests (`tests/core/`); the pygame GUI was left out. |
+| Game flow | **v2** `GameController` (now `chess_tutor.game`) | No pygame. Driven by the server's 10 Hz tick instead of the Pygame render loop. |
 | Look and feel | **v1** | Slate page, white cards, slate navbar, classic brown board, move table with piece glyphs, captured pieces. |
 | Puzzles | **v1** | RapidAPI proxy moved to the server, so the key stays out of the browser. A wrong move gets a v2 review. |
 | New in v3 | | Promotion picker (v2 always queened), clickable move list, mobile layout, accessible tabs and controls. |
 
 ```
 chess-tutor-v3/
+├── server/chess_tutor/       # engine core (from v2)
+│   ├── engine/               # chess-api.com provider, candidate lines, LLM move proposals
+│   ├── explain/              # move reviews, Silman imbalances, PGN, grounded chat, glossary
+│   ├── lichess/              # Lichess Maia opponent
+│   ├── game/                 # GameController (game flow) and view helpers
+│   └── config.py             # settings from .env
 ├── server/chess_tutor_api/
 │   ├── app.py        # FastAPI: REST actions, WebSocket /api/ws, serves web/dist
-│   ├── session.py    # owns the v2 GameController and ticks it (tutor moves, coaching, Lichess)
-│   ├── schemas.py    # v2 objects → JSON view-model (TypedDicts, mirrored in web/src/api/types.ts)
+│   ├── session.py    # owns the GameController and ticks it (tutor moves, coaching, Lichess)
+│   ├── schemas.py    # core objects → JSON view-model (TypedDicts, mirrored in web/src/api/types.ts)
 │   └── puzzles.py    # RapidAPI "Chess Puzzles" proxy
-├── tests/            # pytest: real v2 core + a fake offline analysis provider
+├── tests/            # pytest: API tests with a fake offline analysis provider
+│   └── core/         # the engine core's own tests (from v2)
+├── scripts/          # live checks against the real engine and LLM (need network and keys)
 ├── web/              # Vite + React 19 + TypeScript + Tailwind v4 + Zustand + TanStack Query + Vitest
 ├── PRODUCT.md        # product context (Impeccable)
 └── DESIGN.md         # visual system (Impeccable), plus .impeccable/design.json
@@ -54,11 +62,11 @@ Requirements: Python 3.11+ (3.14 works because v3 doesn't need pygame), [uv](htt
 ```bash
 cd chess-tutor-v3
 cp .env.example .env          # optional keys: Lichess, LLM chat, puzzles
-uv sync --extra dev           # installs ../chess-tutor-v2 (editable) + FastAPI
+uv sync --extra dev           # installs the server, its engine core and FastAPI
 cd web && npm install && cd ..
 ```
 
-All settings are v2's environment variables (see [`.env.example`](.env.example) and v2's README), plus `RAPID_API_KEY` for puzzles. Without any keys you play the local engine; the chat and puzzles explain what they need.
+Every setting is listed with a comment in [`.env.example`](.env.example); `RAPID_API_KEY` is only for puzzles. Without any keys you play the local engine; the chat and puzzles explain what they need.
 
 ## Run
 
@@ -92,7 +100,7 @@ Click or drag to move. Right-click a highlighted target square for "what if I pl
 
 ## API
 
-| Endpoint | Calls (v2 `GameController`) |
+| Endpoint | Calls (`GameController`) |
 | --- | --- |
 | `GET /api/state`, `WS /api/ws` | Full view-model; the socket pushes it whenever it changes |
 | `POST /api/move {from,to,promotion?}` | `try_player_move` |
@@ -104,7 +112,7 @@ Click or drag to move. Right-click a highlighted target square for "what if I pl
 | `POST /api/pgn/import` (text/plain) / `GET /api/pgn/export` | `load_pgn` → analysis mode / `export_pgn_text` |
 | `POST /api/chat {question}` | `ask_chat` |
 | `POST /api/review {fen,uci}` | Stateless `review_move` (Puzzles page) |
-| `GET /api/puzzle`, `GET /api/glossary` | RapidAPI proxy / v2 glossary |
+| `GET /api/puzzle`, `GET /api/glossary` | RapidAPI proxy / core glossary |
 
 ## Checks
 
@@ -128,10 +136,13 @@ cd web && npm run coverage   # frontend; HTML report in web/coverage/, fails bel
 | --- | --- | --- | --- | --- | --- |
 | Server (`chess_tutor_api`) | 36 | 100% | 100% | – | 100% |
 | Web (`web/src`) | 116 | 100% | 100% | 100% | 100% |
+| Engine core (`chess_tutor`, from v2) | 152 | 79% | 82% | – | 79% |
 
-Both floors are 100%, so a change that adds untested code fails the coverage command. The only exclusion is the server's `main()` (`# pragma: no cover`), which just starts uvicorn; the frontend has no ignore comments. Code that tests showed to be unreachable was deleted rather than tested.
+The engine core's numbers come from the whole suite (its own tests plus the API tests); its 100% floor doesn't apply yet. To see them: `uv run pytest --cov=chess_tutor`. Live checks against the real services are opt-in: `uv run pytest -m live`, and `uv run python scripts/review_live.py` or `scripts/chat_live.py` (needs network; the chat needs `OPENAI_API_KEY`).
 
-Server tests run the real v2 core with a fake offline analysis provider. They cover the REST API and its validation, WebSocket pushes, the background loop (dead sockets, a failing tick), PGN round trips, chat with a fake LLM, mate and draw wording, settings wiring, the puzzle proxy (mocked HTTP) and production static serving.
+The server and web floors are 100%, so a change that adds untested code fails the coverage command. The only exclusion is the server's `main()` (`# pragma: no cover`), which just starts uvicorn; the frontend has no ignore comments. Code that tests showed to be unreachable was deleted rather than tested.
+
+Server tests run the real engine core with a fake offline analysis provider. They cover the REST API and its validation, WebSocket pushes, the background loop (dead sockets, a failing tick), PGN round trips, chat with a fake LLM, mate and draw wording, settings wiring, the puzzle proxy (mocked HTTP) and production static serving.
 
 Web tests use Vitest + Testing Library in jsdom: pure helpers, the API client, every panel tab, the board (click-to-move, promotion picker, right-click "what if"), keyboard shortcuts, PGN import (pasted and file) and export, saved preferences, the WebSocket feed with reconnect backoff, and the puzzle flow from both sides. jsdom can't drag pieces, so `Board.drag.test.tsx` stubs react-chessboard and calls its drag handlers directly; the agent-browser check below covers moves in a real browser.
 

@@ -18,8 +18,8 @@ from chess_tutor.engine.teaching import ComparisonRow
 from chess_tutor.explain.imbalances import Fact, extract, plan_ideas
 from chess_tutor.explain.pgn import summary
 from chess_tutor.explain.review import Arrow, MoveReview, PositionCoaching, eval_words
-from chess_tutor.gui.controller import GameController
-from chess_tutor.gui.view import current_coaching, view_eval, view_rows
+from chess_tutor.game.controller import GameController
+from chess_tutor.game.view import current_coaching, view_eval, view_rows
 
 ColorName = Literal["white", "black"]
 

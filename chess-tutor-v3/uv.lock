@@ -56,37 +56,17 @@ wheels = [
 ]
 
 [[package]]
-name = "chess-tutor-v2"
-version = "0.1.0"
-source = { editable = "../chess-tutor-v2" }
-dependencies = [
-    { name = "chess" },
-    { name = "openai" },
-    { name = "python-dotenv" },
-    { name = "websockets" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "chess", specifier = ">=1.11.2" },
-    { name = "openai", specifier = ">=3.25.0" },
-    { name = "pygame", marker = "extra == 'gui'", specifier = ">=2.6.1" },
-    { name = "pytest", marker = "extra == 'dev'", specifier = ">=9.1.1" },
-    { name = "python-dotenv", specifier = ">=1.2.4" },
-    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.16.10" },
-    { name = "websockets", specifier = ">=17.2" },
-]
-provides-extras = ["gui", "dev"]
-
-[[package]]
 name = "chess-tutor-v3"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
-    { name = "chess-tutor-v2" },
+    { name = "chess" },
     { name = "fastapi" },
     { name = "httpx" },
+    { name = "openai" },
+    { name = "python-dotenv" },
     { name = "uvicorn", extra = ["standard"] },
+    { name = "websockets" },
 ]
 
 [package.optional-dependencies]
@@ -100,15 +80,18 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "chess-tutor-v2", editable = "../chess-tutor-v2" },
+    { name = "chess", specifier = ">=2.0" },
     { name = "fastapi", specifier = ">=0.115" },
     { name = "httpx", specifier = ">=0.28" },
+    { name = "openai", specifier = ">=3.25.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=9.1.1" },
     { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=1.0" },
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=6.0" },
+    { name = "python-dotenv", specifier = ">=1.2.4" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.16.10" },
     { name = "ty", marker = "extra == 'dev'", specifier = ">=0.0.1a1" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.32" },
+    { name = "websockets", specifier = ">=17.2" },
 ]
 provides-extras = ["dev"]
 

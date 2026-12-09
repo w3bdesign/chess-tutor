@@ -85,6 +85,9 @@ def test_pgn_import_review_browse_and_export(client: TestClient) -> None:
 
     pgn = client.get("/api/pgn/export").text
     assert '[White "Alice"]' in pgn and "Bb5" in pgn
+    # Every reviewed move carries its explanation as a comment (python-chess 2.x API).
+    assert pgn.count("{") == 6, pgn
+    assert "1. e4 { " in pgn and "The position is" in pgn, pgn
 
     state = client.post("/api/play-from-here").json()
     assert state["analysisMode"] is False
