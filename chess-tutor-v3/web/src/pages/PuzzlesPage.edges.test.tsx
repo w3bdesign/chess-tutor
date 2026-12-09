@@ -19,6 +19,8 @@ const BLACK_PUZZLE: Puzzle = {
   solution: ["d8h4", "g2g3"],
   rating: null,
   themes: [],
+  lastMove: "f2f3",
+  url: "https://lichess.org/training/b1",
 };
 
 afterEach(() => {
@@ -78,13 +80,13 @@ describe("PuzzleSession edge cases", () => {
 
 describe("PuzzlesPage edge cases", () => {
   it("shows an unknown rating and fetches another puzzle on request", async () => {
-    const calls = mockFetch({ "GET /api/puzzle": BLACK_PUZZLE });
+    const calls = mockFetch({ "GET /api/puzzle?angle=mix&difficulty=normal": BLACK_PUZZLE });
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <PuzzlesPage />
       </QueryClientProvider>,
     );
-    expect(await screen.findByText("Rating ?")).toBeInTheDocument();
+    expect(await screen.findByText(/Rating \?/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "New puzzle" }));
     await waitFor(() => expect(calls).toHaveLength(2));
   });

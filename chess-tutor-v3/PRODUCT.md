@@ -21,13 +21,13 @@ Explanations are computed, not generated. Stockfish (via chess-api.com) judges m
 ## Operating Context
 
 - Analysis page: play a game, or review an imported PGN move by move, with the coach panel (Review, Position (Silman imbalances), Engine, Chat).
-- Puzzles page: RapidAPI "Chess Puzzles"; a wrong move gets the same computed review.
+- Puzzles page: the Lichess puzzle database, filtered by theme and difficulty; a wrong move gets the same computed review.
 - Keyboard shortcuts carried over from v2 (1/2/3 tabs, H hint, D details, G glossary, arrows to browse, I/E import and export PGN, F flip, N new game).
 - Architecture: React + TypeScript front-end over a FastAPI server. The Python engine core (from v2) is part of v3, so v3 is self-contained.
 
 ## Capabilities and Constraints
 
-- Engine analysis is free (chess-api.com) and cached per position. The chat costs one LLM call per message and is off without `OPENAI_API_KEY`. Puzzles need `RAPID_API_KEY`.
+- Engine analysis is free (chess-api.com) and cached per position. The chat costs one LLM call per message and is off without `OPENAI_API_KEY`. Puzzles come from the free Lichess API (no key; one request at a time, and a rate limit asks the player to wait a minute).
 - Today it runs locally, with one game per server process, and keys stay on the server in `.env`.
 - **Open decision:** hosting for several users later. That would need per-user sessions instead of the single shared `Session`, plus auth and secret handling. Not designed yet.
 

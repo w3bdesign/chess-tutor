@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from typing import cast
 
 import chess
 import httpx
@@ -10,6 +11,7 @@ import pytest
 from chess_tutor_api.app import create_app
 from chess_tutor_api.puzzles import PuzzleError, fetch_puzzle, parse_puzzle
 from chess_tutor_api.session import Session
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from helpers import fake_services, wait_for
 
@@ -152,51 +154,139 @@ def test_promotion_choice_reaches_the_board() -> None:
 
 
 # -- puzzles ------------------------------------------------------------------- #
-RAPID_RESPONSE = {
-    "puzzles": [
-        {
-            "puzzleid": "abc12",
-            "fen": "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3",
-            "moves": ["f1b5", "a7a6"],
-            "rating": 1500,
-            "themes": ["opening"],
-        }
-    ]
+LICHESS_RESPONSE = {
+    "game": {"id": "g1", "pgn": "e4 e5 Nf3"},
+    "puzzle": {
+        "id": "abc12",
+        "fen": "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3",
+        "initialPly": 3,
+        "lastMove": "b8c6",
+        "solution": ["f1b5", "a7a6"],
+        "rating": 1500,
+        "themes": ["opening", "short"],
+    },
 }
 
 
+def lichess(handler) -> httpx.AsyncClient:
+    return httpx.AsyncClient(transport=httpx.MockTransport(handler))
+
+
+def use_lichess(client: TestClient, handler) -> None:
+    """Swap the app's HTTP client for a mock (the lifespan closes the mock)."""
+    state = cast(FastAPI, client.app).state
+    assert client.portal is not None
+    client.portal.call(state.http.aclose)
+    state.http = lichess(handler)
+
+
 def test_parse_puzzle() -> None:
-    p = parse_puzzle(RAPID_RESPONSE)
-    assert p["id"] == "abc12" and p["solution"] == ["f1b5", "a7a6"] and p["rating"] == 1500
-    with pytest.raises(PuzzleError):
-        parse_puzzle({"puzzles": []})
+    p = parse_puzzle(LICHESS_RESPONSE)
+    assert p == {
+        "id": "abc12",
+        "fen": LICHESS_RESPONSE["puzzle"]["fen"],
+        "solution": ["f1b5", "a7a6"],
+        "rating": 1500,
+        "themes": ["opening", "short"],
+        "lastMove": "b8c6",
+        "url": "https://lichess.org/training/abc12",
+    }
 
 
-async def test_fetch_puzzle_sends_key_and_parses() -> None:
+def test_parse_puzzle_without_optional_fields() -> None:
+    p = parse_puzzle(
+        {"puzzle": {"id": "x", "fen": "8/8/8/8/8/8/8/K6k w - - 0 1", "solution": ["a1a2"]}}
+    )
+    assert (p["rating"], p["themes"], p["lastMove"]) == (None, [], None)
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},
+        {"puzzle": None},
+        {"puzzle": {"id": "x", "fen": "f", "solution": []}},
+        {"puzzle": {"id": "x", "fen": "f", "solution": ["a"], "rating": "high"}},
+    ],
+)
+def test_parse_puzzle_rejects_unexpected_payloads(payload) -> None:
+    with pytest.raises(PuzzleError, match="unexpected"):
+        parse_puzzle(payload)
+
+
+async def test_fetch_puzzle_sends_filters_and_parses() -> None:
     seen: dict[str, str] = {}
 
     def handler(request: httpx.Request) -> httpx.Response:
-        seen["key"] = request.headers["x-rapidapi-key"]
-        seen["rating"] = request.url.params["rating"]
-        return httpx.Response(200, json=RAPID_RESPONSE)
+        seen["url"] = str(request.url.copy_with(query=None))
+        seen["angle"] = request.url.params["angle"]
+        seen["difficulty"] = request.url.params["difficulty"]
+        seen["accept"] = request.headers["accept"]
+        return httpx.Response(200, json=LICHESS_RESPONSE)
 
-    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
-        p = await fetch_puzzle(http, api_key="secret")
-    assert p["fen"].startswith("r1bqkbnr")
-    assert seen == {"key": "secret", "rating": "1500"}
+    async with lichess(handler) as http:
+        p = await fetch_puzzle(http, "fork", "harder")
+    assert p["id"] == "abc12"
+    assert seen == {
+        "url": "https://lichess.org/api/puzzle/next",
+        "angle": "fork",
+        "difficulty": "harder",
+        "accept": "application/json",
+    }
 
 
-async def test_fetch_puzzle_without_key() -> None:
-    async with httpx.AsyncClient() as http:
-        with pytest.raises(PuzzleError, match="RAPID_API_KEY"):
-            await fetch_puzzle(http, api_key="")
+async def test_fetch_puzzle_reports_rate_limit() -> None:
+    async with lichess(lambda r: httpx.Response(429, json={"error": "Too many requests"})) as http:
+        with pytest.raises(PuzzleError, match="Wait a minute") as info:
+            await fetch_puzzle(http)
+    assert info.value.status_code == 429
 
 
-def test_puzzle_endpoint_reports_missing_key(client: TestClient, monkeypatch) -> None:
-    monkeypatch.delenv("RAPID_API_KEY", raising=False)
+async def test_fetch_puzzle_reports_http_errors() -> None:
+    async with lichess(lambda r: httpx.Response(500)) as http:
+        with pytest.raises(PuzzleError, match="HTTP 500") as info:
+            await fetch_puzzle(http)
+    assert info.value.status_code == 502
+
+
+async def test_fetch_puzzle_reports_non_json() -> None:
+    async with lichess(lambda r: httpx.Response(200, text="<html>")) as http:
+        with pytest.raises(PuzzleError, match="unexpected"):
+            await fetch_puzzle(http)
+
+
+async def test_fetch_puzzle_reports_network_errors() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("offline", request=request)
+
+    async with lichess(handler) as http:
+        with pytest.raises(PuzzleError, match="Could not reach"):
+            await fetch_puzzle(http)
+
+
+def test_puzzle_endpoint_passes_filters(client: TestClient) -> None:
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url.params))
+        return httpx.Response(200, json=LICHESS_RESPONSE)
+
+    use_lichess(client, handler)
+    assert client.get("/api/puzzle").json()["id"] == "abc12"
+    assert client.get("/api/puzzle?angle=mateIn2&difficulty=easiest").status_code == 200
+    assert seen == ["angle=mix&difficulty=normal", "angle=mateIn2&difficulty=easiest"]
+
+
+def test_puzzle_endpoint_relays_the_rate_limit(client: TestClient) -> None:
+    use_lichess(client, lambda r: httpx.Response(429))
     res = client.get("/api/puzzle")
-    assert res.status_code == 502
-    assert "RAPID_API_KEY" in res.json()["detail"]
+    assert res.status_code == 429
+    assert "Wait a minute" in res.json()["detail"]
+
+
+@pytest.mark.parametrize("query", ["angle=notATheme", "difficulty=bogus"])
+def test_puzzle_endpoint_validates_filters(client: TestClient, query: str) -> None:
+    assert client.get(f"/api/puzzle?{query}").status_code == 422
 
 
 def test_finished_position_reports_the_result() -> None:
@@ -204,12 +294,3 @@ def test_finished_position_reports_the_result() -> None:
     for san in ("f3", "e5", "g4", "Qh4#"):
         session.controller.board.push_san(san)
     assert session.snapshot()["eval"]["words"] == "Black wins by checkmate"
-
-
-async def test_fetch_puzzle_reports_network_errors() -> None:
-    def handler(request: httpx.Request) -> httpx.Response:
-        raise httpx.ConnectError("offline", request=request)
-
-    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
-        with pytest.raises(PuzzleError, match="Could not reach"):
-            await fetch_puzzle(http, api_key="secret")

@@ -19,12 +19,12 @@ import chess
 import httpx
 from chess_tutor.explain.glossary import GLOSSARY
 from chess_tutor.explain.pgn import PgnError
-from fastapi import Body, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import Body, FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, model_validator
 
-from .puzzles import PuzzleError, PuzzleJSON, fetch_puzzle
+from .puzzles import Difficulty, PuzzleError, PuzzleJSON, Theme, fetch_puzzle
 from .schemas import ReviewJSON, StateJSON, review_json
 from .session import Services, Session, services_from_settings
 
@@ -114,6 +114,7 @@ def create_app(services_factory: Callable[[], Services] = services_from_settings
         hub = Hub(session)
         app.state.hub = hub
         app.state.http = httpx.AsyncClient()
+        app.state.puzzle_lock = asyncio.Lock()  # Lichess: one request at a time
         task = asyncio.create_task(hub.run())
         try:
             yield
@@ -227,11 +228,15 @@ def create_app(services_factory: Callable[[], Services] = services_from_settings
 
     # -- puzzles --------------------------------------------------------------- #
     @app.get("/api/puzzle")
-    async def puzzle() -> PuzzleJSON:
+    async def puzzle(
+        angle: Annotated[Theme, Query()] = "mix",
+        difficulty: Annotated[Difficulty, Query()] = "normal",
+    ) -> PuzzleJSON:
         try:
-            return await fetch_puzzle(app.state.http)
+            async with app.state.puzzle_lock:
+                return await fetch_puzzle(app.state.http, angle, difficulty)
         except PuzzleError as exc:
-            raise HTTPException(status_code=502, detail=str(exc)) from exc
+            raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
 
     # -- live state -------------------------------------------------------------- #
     @app.websocket("/api/ws")

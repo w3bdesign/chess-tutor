@@ -70,6 +70,9 @@
   .btn-icon {
     @apply border border-slate-300 bg-white px-3 text-ink hover:bg-slate-100;
   }
+  .select {
+    @apply rounded border border-slate-300 bg-white px-2 py-1.5 text-ink hover:bg-slate-50;
+  }
   .kbd {
     @apply rounded border border-slate-300 bg-slate-50 px-1 font-mono text-xs text-slate-600;
   }

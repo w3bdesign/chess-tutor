@@ -14,6 +14,8 @@ const PUZZLE: Puzzle = {
   solution: ["h5f7"],
   rating: 600,
   themes: ["mateIn1"],
+  lastMove: "g8f6",
+  url: "https://lichess.org/training/t1",
 };
 
 const square = (sq: string) => document.getElementById(`puzzle-board-square-${sq}`)!;
@@ -71,10 +73,10 @@ describe("PuzzlesPage", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("loads a puzzle and shows its rating and themes", async () => {
-    mockFetch({ "GET /api/puzzle": PUZZLE });
+    mockFetch({ "GET /api/puzzle?angle=mix&difficulty=normal": PUZZLE });
     await renderPage();
     expect(screen.getByRole("status")).toHaveTextContent("Loading puzzle…");
-    expect(await screen.findByText("Rating 600 · mateIn1")).toBeInTheDocument();
+    expect(await screen.findByText(/Rating 600 · Mate in 1 ·/)).toBeInTheDocument();
     expect(screen.getByText("White to move")).toBeInTheDocument();
   });
 
@@ -84,11 +86,11 @@ describe("PuzzlesPage", () => {
       "fetch",
       vi.fn(async (url: string) => {
         calls.push({ method: "GET", url, body: undefined });
-        return new Response(JSON.stringify({ detail: "Puzzles need RAPID_API_KEY in .env (RapidAPI 'Chess Puzzles')." }), { status: 502 });
+        return new Response(JSON.stringify({ detail: "Lichess is limiting puzzle requests. Wait a minute and try again." }), { status: 429 });
       }),
     );
     await renderPage();
-    expect(await screen.findByRole("alert")).toHaveTextContent("RAPID_API_KEY");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Wait a minute");
     await act(async () => screen.getByRole("button", { name: "Try again" }).click());
     await waitFor(() => expect(calls.length).toBe(2));
   });
@@ -102,6 +104,8 @@ describe("PuzzleSession with an opponent reply", () => {
     solution: ["e2e4", "e7e5", "g1f3"],
     rating: 900,
     themes: [],
+    lastMove: null,
+    url: "https://lichess.org/training/t2",
   };
 
   it("plays the opponent's reply, then accepts the finishing move", async () => {
